@@ -1,6 +1,7 @@
 # Import necessary libraries
 import os
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 from dotenv import load_dotenv
 from pypdf import PdfReader
 
@@ -14,15 +15,28 @@ from langchain_core.prompts import PromptTemplate
 # Load API keys
 load_dotenv()
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+
+def get_secret(name):
+    value = os.getenv(name)
+
+    if value:
+        return value
+
+    try:
+        return st.secrets.get(name)
+    except StreamlitSecretNotFoundError:
+        return None
+
+
+GROQ_API_KEY = get_secret("GROQ_API_KEY")
+GEMINI_API_KEY = get_secret("GEMINI_API_KEY") or get_secret("GOOGLE_API_KEY")
 
 if not GROQ_API_KEY:
-    st.error("Please add GROQ_API_KEY to your .env file.")
+    st.error("Please add GROQ_API_KEY to your .env file or Streamlit Secrets.")
     st.stop()
 
 if not GEMINI_API_KEY:
-    st.error("Please add GEMINI_API_KEY to your .env file.")
+    st.error("Please add GEMINI_API_KEY or GOOGLE_API_KEY to your .env file or Streamlit Secrets.")
     st.stop()
 
 # Extract text from PDFs
@@ -89,7 +103,7 @@ def get_conversational_chain():
     """
 
     model = ChatGroq(
-        model=os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
+        model=get_secret("GROQ_MODEL") or "openai/gpt-oss-120b",
         temperature=0.3,
         api_key=GROQ_API_KEY
     )
